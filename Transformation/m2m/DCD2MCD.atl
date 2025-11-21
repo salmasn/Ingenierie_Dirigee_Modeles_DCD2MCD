@@ -1,0 +1,76 @@
+module DCD2MCD;
+create OUT : MCD from IN : DCD;
+
+-- Helper pour vérifier si un attribut est une clé primaire
+helper context DCD!Attribut def: isPrimaryKey() : Boolean =
+	self.isID or
+	(self.type.oclIsTypeOf(DCD!DataType) and
+	 self = self.refImmediateComposite().attributs->select(a | a.type.oclIsTypeOf(DCD!DataType))->first());
+
+-- Helper pour déterminer si cet attribut doit créer une FK
+-- Une FK est créée seulement si maxoccurs = 1 (côté "N" de la relation)
+helper context DCD!Attribut def: shouldCreateFK() : Boolean =
+	self.type.oclIsTypeOf(DCD!Classe) and self.maxoccurs = 1;
+
+-- Transformation du Package en Schema
+rule Package2Schema {
+	from
+		p : DCD!Package
+	to
+		s : MCD!Schema (
+			nom <- p.nom,
+			tables <- p.elements->select(e | e.oclIsTypeOf(DCD!Classe))
+		)
+}
+
+-- Transformation d'une Classe en Table
+rule Classe2Table {
+	from
+		c : DCD!Classe
+	to
+		t : MCD!Table (
+			nom <- c.nom,
+			colonnes <- c.attributs
+		)
+}
+
+-- Transformation d'un Attribut avec DataType en Colonne simple (non PK)
+rule AttributDataType2Column {
+	from
+		a : DCD!Attribut (
+			a.type.oclIsTypeOf(DCD!DataType) and not a.isPrimaryKey()
+		)
+	to
+		col : MCD!Colonne (
+			nom <- a.nom,
+			type <- a.type.nom
+		)
+}
+
+-- Transformation du premier Attribut DataType en PK (clé primaire)
+rule AttributDataType2PK {
+	from
+		a : DCD!Attribut (
+			a.type.oclIsTypeOf(DCD!DataType) and a.isPrimaryKey()
+		)
+	to
+		pk : MCD!PK (
+			nom <- a.nom,
+			type <- a.type.nom
+		)
+}
+
+-- Transformation d'un Attribut avec type Classe en FK
+-- Seulement si maxoccurs = 1 (relation N-1, pas 1-N)
+rule AttributClasse2FK {
+	from
+		a : DCD!Attribut (
+			a.shouldCreateFK()
+		)
+	to
+		fk : MCD!FK (
+			nom <- a.type.attributs->select(attr | attr.isPrimaryKey())->first().nom,
+			type <- a.type.attributs->select(attr | attr.isPrimaryKey())->first().type.nom,
+			reference <- thisModule.resolveTemp(a.type, 't')
+		)
+}

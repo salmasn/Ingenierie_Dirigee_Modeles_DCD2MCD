@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<mcd:Schema xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:mcd="http://mcd/1.0" nom="Commerciale">
+  <tables nom="Client">
+    <colonnes xsi:type="mcd:PK" nom="code" type="int"/>
+    <colonnes nom="nom" type="String"/>
+  </tables>
+  <tables nom="Contact">
+    <colonnes xsi:type="mcd:PK" nom="num" type="int"/>
+    <colonnes nom="adresse" type="String"/>
+    <colonnes xsi:type="mcd:FK" nom="code" type="int" reference="//@tables.0"/>
+    <colonnes nom="tel" type="String"/>
+  </tables>
+</mcd:Schema>

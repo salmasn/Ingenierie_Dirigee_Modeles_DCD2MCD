@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dcd:Package
+    xmi:version="2.0"
+    xmlns:xmi="http://www.omg.org/XMI"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:dcd="http://dcd/1.0"
+    xsi:schemaLocation="http://dcd/1.0 ../metamodel/DCD.ecore"
+    nom="Commerciale">
+  <elements
+      xsi:type="dcd:DataType"
+      nom="int"/>
+  <elements
+      xsi:type="dcd:DataType"
+      nom="String"/>
+  <elements
+      xsi:type="dcd:Classe"
+      nom="Client">
+    <attributs
+        nom="code"
+        minoccurs="1"
+        type="//@elements.0"/>
+    <attributs
+        nom="nom"
+        minoccurs="1"
+        type="//@elements.1"/>
+    <attributs
+        nom="contacts"
+        maxoccurs="-1"
+        type="//@elements.3"/>
+  </elements>
+  <elements
+      xsi:type="dcd:Classe"
+      nom="Contact">
+    <attributs
+        nom="num"
+        minoccurs="1"
+        type="//@elements.0"/>
+    <attributs
+        nom="adresse"
+        minoccurs="1"
+        type="//@elements.1"/>
+    <attributs
+        nom="client"
+        minoccurs="1"
+        type="//@elements.2"/>
+    <attributs
+        nom="tel"
+        minoccurs="1"
+        type="//@elements.1"/>
+  </elements>
+</dcd:Package>

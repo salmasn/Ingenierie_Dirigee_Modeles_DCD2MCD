@@ -1,0 +1,112 @@
+-- @path MCD=/DCDtoMCD/model/MCD.ecore
+
+query MCD2SQL =
+    let sqlScript : String = MCD!Schema.allInstances()->first().toSQL() in
+    let dummy : String = sqlScript.writeTo('/DCD2MCD/generated/script.sql') in
+    'Script SQL généré avec succès dans: /DCD2MCD/generated/script.sql\n\n' + sqlScript;
+
+-- Helper pour convertir les types DCD en types SQL
+helper context String def: toSQLType() : String =
+	if self = 'int' then 'INTEGER'
+	else if self = 'String' then 'VARCHAR(255)'
+	else if self = 'string' then 'VARCHAR(255)'
+	else if self = 'Integer' then 'INTEGER'
+	else if self = 'Double' then 'DECIMAL(10,2)'
+	else if self = 'Boolean' then 'BOOLEAN'
+	else if self = 'Date' then 'DATE'
+	else 'VARCHAR(255)'
+	endif endif endif endif endif endif endif;
+
+-- Helper pour générer le script SQL du Schema
+helper context MCD!Schema def: toSQL() : String =
+	'-- Script SQL généré automatiquement pour PostgreSQL\n' +
+	'-- Schema: ' + self.nom + '\n' +
+	'-- Utilisateur: ' + self.nom.toLowerCase() + '_user\n' +
+	'-- Mot de passe: pAssw@rd\n\n' +
+	self.createUserSQL() +
+	self.grantPrivilegesSQL() +
+	self.dropTablesSQL() +
+	self.createTablesSQL() +
+	self.addConstraintsSQL();
+
+-- Créer l'utilisateur PostgreSQL
+helper context MCD!Schema def: createUserSQL() : String =
+	'-- Création de l\'utilisateur\n' +
+	'DROP USER IF EXISTS ' + self.nom.toLowerCase() + '_user;\n' +
+	'CREATE USER ' + self.nom.toLowerCase() + '_user WITH PASSWORD \'pAssw@rd\';\n\n';
+
+-- Donner les privilèges (connect et resource)
+helper context MCD!Schema def: grantPrivilegesSQL() : String =
+	'-- Attribution des droits (connect et resource)\n' +
+	'GRANT CONNECT ON DATABASE ' + self.nom.toLowerCase() + ' TO ' + self.nom.toLowerCase() + '_user;\n' +
+	'GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO ' + self.nom.toLowerCase() + '_user;\n' +
+	'GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO ' + self.nom.toLowerCase() + '_user;\n\n';
+
+-- Supprimer les tables existantes
+helper context MCD!Schema def: dropTablesSQL() : String =
+	'-- Suppression des tables\n' +
+	self.tables->iterate(t; acc : String = '' |
+		acc + 'DROP TABLE IF EXISTS ' + t.nom + ' CASCADE;\n'
+	) + '\n';
+
+-- Créer les tables
+helper context MCD!Schema def: createTablesSQL() : String =
+	'-- Création des tables\n' +
+	self.tables->iterate(t; acc : String = '' |
+		acc + t.toSQL() + '\n'
+	);
+
+-- Ajouter les contraintes de clés étrangères
+helper context MCD!Schema def: addConstraintsSQL() : String =
+	let fks : String = self.tables->iterate(t; acc : String = '' |
+		acc + t.addForeignKeysSQL()
+	) in
+	if fks = '' then
+		''
+	else
+		'-- Contraintes de clés étrangères\n' + fks
+	endif;
+
+-- Générer le SQL pour une Table
+helper context MCD!Table def: toSQL() : String =
+	'CREATE TABLE ' + self.nom + ' (\n' +
+	self.colonnes->iterate(c; acc : String = '' |
+		if acc = '' then
+			'    ' + c.toColumnSQL()
+		else
+			acc + ',\n    ' + c.toColumnSQL()
+		endif
+	) +
+	self.addPrimaryKeySQL() +
+	'\n);\n';
+
+-- Générer le SQL pour une Colonne
+helper context MCD!Colonne def: toColumnSQL() : String =
+	self.nom + ' ' + self.type.toSQLType() + ' NOT NULL';
+
+-- Générer le SQL pour une PK
+helper context MCD!PK def: toColumnSQL() : String =
+	self.nom + ' ' + self.type.toSQLType() + ' NOT NULL';
+
+-- Générer le SQL pour une FK
+helper context MCD!FK def: toColumnSQL() : String =
+	self.nom + ' ' + self.type.toSQLType() + ' NOT NULL';
+
+-- Ajouter la contrainte de clé primaire
+helper context MCD!Table def: addPrimaryKeySQL() : String =
+	let pk : MCD!PK = self.colonnes->select(c | c.oclIsTypeOf(MCD!PK))->first() in
+	if pk.oclIsUndefined() then
+		''
+	else
+		',\n    CONSTRAINT pk_' + self.nom + ' PRIMARY KEY (' + pk.nom + ')'
+	endif;
+
+-- Ajouter les contraintes de clés étrangères
+helper context MCD!Table def: addForeignKeysSQL() : String =
+	self.colonnes->select(c | c.oclIsTypeOf(MCD!FK))->iterate(fk; acc : String = '' |
+		acc + 'ALTER TABLE ' + self.nom + 
+		' ADD CONSTRAINT fk_' + self.nom + '_' + fk.nom +
+		' FOREIGN KEY (' + fk.nom + ')' +
+		' REFERENCES ' + fk.reference.nom + 
+		'(' + fk.reference.colonnes->select(c | c.oclIsTypeOf(MCD!PK))->first().nom + ');\n'
+	);
